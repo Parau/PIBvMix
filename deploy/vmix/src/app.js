@@ -8,7 +8,7 @@ import { isResourceFullyVerifiable, resolveTitleResource, sameTitlePreset, verif
 import { loadConfig, saveConfig } from './config/storage.js?v=0.2.0'
 import { downloadConfig, readConfigFile } from './config/backup.js?v=0.2.0'
 import { renderConfigure } from './ui/configure.js?v=0.3.4'
-import { renderControl } from './ui/control.js?v=0.3.7'
+import { renderControl, refreshControlResults } from './ui/control.js?v=0.3.8'
 
 const saved = loadConfig()
 const store = createStore({ ...initialState, config: saved || initialState.config })
@@ -402,6 +402,10 @@ function render(state) {
   const fingerprint = renderFingerprint(state)
   if (fingerprint === lastRenderFingerprint) return
   lastRenderFingerprint = fingerprint
+  if (state.mode === 'control' && document.activeElement?.id === 'control-search') {
+    refreshControlResults(root, { state, actions })
+    return
+  }
   state.mode==='control' ? renderControl(root,{state,actions}) : renderConfigure(root,{state,actions})
 }
 store.subscribe(render); render(store.getState())

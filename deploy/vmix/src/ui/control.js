@@ -141,6 +141,44 @@ export function renderControl(root, ctx) {
   bind(root, ctx)
 }
 
+// Refresh live results while keeping the search input and its virtual keyboard
+// attached to the document during typing and vMix polling.
+export function refreshControlResults(root, ctx) {
+  const { state } = ctx
+  const vmix = state.vmixState
+  if (!vmix) return
+
+  const resources = state.config.resources
+  const onAir = buildOnAirSet(vmix)
+  const titleGroups = new Map()
+  for (const resource of resources) {
+    if (resource.type !== 'titlePreset') continue
+    if (!titleGroups.has(resource.inputKey)) titleGroups.set(resource.inputKey, [])
+    titleGroups.get(resource.inputKey).push(resource)
+  }
+  const titleResolution = new Map([...titleGroups].map(([key, group]) => [key, resolveTitleResource(vmix.inputByKey[key], group)]))
+  const titleSwapContext = new Map([...titleGroups].map(([key]) => [key, getTitleSwapContext(vmix, key)]))
+  const q = state.ui.query.toLowerCase()
+  const filter = state.ui.filter
+  const visible = resources.filter((r) => {
+    const input = vmix.inputByKey[r.inputKey]
+    const type = input?.type || (r.type === 'titlePreset' ? 'title' : '')
+    if (!`${r.label} ${input?.shortTitle || ''} ${type}`.toLowerCase().includes(q)) return false
+    if (filter === 'titles') return r.type === 'titlePreset'
+    if (filter === 'video') return String(type).toLowerCase().includes('video')
+    if (filter === 'image') return String(type).toLowerCase().includes('image')
+    return true
+  })
+  const grid = root.querySelector('.resource-grid')
+  if (grid) grid.innerHTML = visible.map((r) => card(r, vmix, onAir, state, titleResolution, titleSwapContext)).join('')
+
+  root.querySelectorAll('[data-filter]').forEach((button) => {
+    button.classList.toggle('active', button.dataset.filter === filter)
+  })
+  root.querySelectorAll('[data-resource]').forEach((button) => button.addEventListener('click', () => ctx.actions.sendResource(button.dataset.resource)))
+  root.querySelectorAll('[data-swap-resource]').forEach((button) => button.addEventListener('click', () => ctx.actions.swapResource(button.dataset.swapResource)))
+}
+
 function card(r, vmix, onAir, state, titleResolution, titleSwapContext) {
   const input = vmix.inputByKey[r.inputKey]
   const missing = !input

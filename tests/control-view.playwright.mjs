@@ -25,8 +25,8 @@ const textMetrics = () => page.locator('.resource-copy strong').first().evaluate
     clientHeight: node.clientHeight, scrollHeight: node.scrollHeight }
 })
 
-test('visible version is v0.3.7 and Control starts expanded', async () => {
-  assert.equal(await page.locator('.brand-version').textContent(), 'v0.3.7')
+test('visible version is v0.3.8 and Control starts expanded', async () => {
+  assert.equal(await page.locator('.brand-version').textContent(), 'v0.3.8')
   assert.equal(await page.locator('.control-tools').count(), 1)
   assert.ok(await page.locator('.control-tools').isVisible())
   assert.equal(await chromeToggle().getAttribute('aria-expanded'), 'true')
@@ -226,7 +226,7 @@ test('Title Preview action follows READY, PREVIEW and ON AIR transitions from li
 test('production app sends resource and updates PREVIEW after changing view', async () => {
   await page.goto(`${base}/?demo=1`)
   await page.locator('.connection-chip.connected').waitFor()
-  assert.equal(await page.locator('.brand-version').textContent(), 'v0.3.7')
+  assert.equal(await page.locator('.brand-version').textContent(), 'v0.3.8')
   await page.getByRole('button', { name: 'Go to Control →' }).click()
   await choose('columns', '1'); await choose('text', 'full')
   const opening = page.locator('.resource-card').filter({ hasText: 'Opening Video' })

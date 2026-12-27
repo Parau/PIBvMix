@@ -2,7 +2,7 @@
 
 Interface web para operação rápida de recursos do vMix, com foco em encontrar o próximo conteúdo e enviá-lo ao **Preview** com poucos cliques e com proteções contra ações inseguras em itens que já estão no ar.
 
-**Versão atual do app: v0.3.7**  
+**Versão atual do app: v0.3.8**
 Aplicação hospedada: <https://criatividade.digital/PIBvMix/>
 
 O PIBvMix é uma aplicação estática em HTML/CSS/JavaScript. Não precisa de backend próprio para funcionar e conversa diretamente com a HTTP Web API do vMix.
