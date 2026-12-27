@@ -13,13 +13,13 @@ const viewOptions = {
   size: { label: 'Tamanho', values: { compact: 'Compacto', normal: 'Normal', large: 'Grande' } },
   text: { label: 'Texto', values: { single: '1 linha', double: '2 linhas', full: 'Completo' } },
 }
-let viewPreferences = { columns: 'auto', size: 'normal', text: 'single', chrome: 'expanded' }
+let viewPreferences = { columns: 'auto', size: 'normal', text: 'single', panels: { search: true, filters: true, view: true } }
 try {
   const saved = JSON.parse(localStorage.getItem(viewStorageKey))
   for (const key of Object.keys(viewOptions)) {
     if (Object.hasOwn(viewOptions[key].values, saved?.[key])) viewPreferences[key] = String(saved[key])
   }
-  if (saved?.chrome === 'collapsed') viewPreferences.chrome = 'collapsed'
+  for (const key of ['search', 'filters', 'view']) if (typeof saved?.panels?.[key] === 'boolean') viewPreferences.panels[key] = saved.panels[key]
 } catch { /* Keep defaults when storage is unavailable or malformed. */ }
 
 function viewControls() {
@@ -36,17 +36,19 @@ function applyView(root) {
   })
 }
 
-function applyChrome(root) {
-  const collapsed = viewPreferences.chrome === 'collapsed'
-  root.dataset.controlChrome = viewPreferences.chrome
-  const button = root.querySelector('[data-action="toggle-chrome"]')
-  button?.setAttribute('aria-expanded', String(!collapsed))
-  button?.setAttribute('aria-label', collapsed ? 'Mostrar controles da tela' : 'Ocultar controles da tela')
-  button?.setAttribute('title', collapsed ? 'Mostrar controles da tela' : 'Ocultar controles da tela')
-  const label = button?.querySelector('.chrome-toggle-label')
-  if (label) label.textContent = collapsed ? 'Expandir' : 'Recolher'
-  const icon = button?.querySelector('.chrome-toggle-icon')
-  if (icon) icon.textContent = collapsed ? '▾' : '▴'
+function applyPanelVisibility(root) {
+  for (const [key, label, glyph] of [['search','Pesquisa','⌕'],['filters','Filtros','▽'],['view','Visualização','⚙']]) {
+    const open = viewPreferences.panels[key]
+    const panel = root.querySelector(`[data-control-panel="${key}"]`)
+    const button = root.querySelector(`[data-panel-toggle="${key}"]`)
+    if (panel) panel.hidden = !open
+    if (button) {
+      button.innerHTML = `<span aria-hidden="true">${glyph}</span>`
+      button.setAttribute('aria-expanded', String(open))
+      button.setAttribute('aria-label', `${open ? 'Fechar' : 'Abrir'} ${label.toLowerCase()}`)
+      button.title = `${open ? 'Fechar' : 'Abrir'} ${label.toLowerCase()}`
+    }
+  }
 }
 
 function saveViewPreferences() {
@@ -128,16 +130,16 @@ export function renderControl(root, ctx) {
   root.innerHTML = `<header class="topbar control-topbar">
     <div class="brand control-expanded-only"><span class="brand-mark">◆</span><strong>PIBvMix</strong>${appVersion ? `<small class="brand-version">v${e(appVersion)}</small>` : ''}</div>
     <div class="connection-chip ${e(state.connection.status)}"><span class="dot"></span><span class="connection-label control-expanded-only">${e(state.connection.status === 'connected' ? (state.ui.demo ? 'Demo connected' : 'Connected') : state.connection.status)}</span></div>
-    <button class="chrome-toggle" type="button" data-action="toggle-chrome"><span class="chrome-toggle-icon" aria-hidden="true"></span><span class="chrome-toggle-label"></span></button>
+    <div class="control-panel-toggles" role="group" aria-label="Controles da tela"><button class="chrome-toggle" type="button" data-panel-toggle="search" aria-controls="control-search-panel"></button><button class="chrome-toggle" type="button" data-panel-toggle="filters" aria-controls="control-filters-panel"></button><button class="chrome-toggle" type="button" data-panel-toggle="view" aria-controls="control-view-panel"></button></div>
     <div class="topbar-spacer"></div><button class="btn primary control-expanded-only" data-action="configure" title="Return to resource setup. Your current palette is preserved.">← Edit resources</button>
   </header>
   <main class="control-main">
-    <section class="control-tools" aria-label="Resource tools"><div class="control-find"><div class="search-row control-search"><span>${icon('search')}</span><input id="control-search" value="${e(state.ui.query)}" placeholder="Find a resource fast…"></div><div class="segmented compact">${['all','titles','video','image'].map((f)=>`<button data-filter="${f}" class="${filter===f?'active':''}">${f[0].toUpperCase()+f.slice(1)}</button>`).join('')}</div></div><div class="control-view-options">${viewControls()}</div></section>
+    <section class="control-tools" aria-label="Resource tools"><div id="control-search-panel" class="control-panel-content" data-control-panel="search"><div class="search-row control-search"><span>${icon('search')}</span><input id="control-search" value="${e(state.ui.query)}" placeholder="Find a resource fast…"></div></div><div id="control-filters-panel" class="control-panel-content" data-control-panel="filters"><div class="segmented compact">${['all','titles','video','image'].map((f)=>`<button data-filter="${f}" class="${filter===f?'active':''}">${f[0].toUpperCase()+f.slice(1)}</button>`).join('')}</div></div><div id="control-view-panel" class="control-panel-content control-view-options" data-control-panel="view">${viewControls()}</div></section>
     ${!vmix ? `<div class="control-empty"><div class="spinner"></div><strong>${state.connection.status === 'disconnected' ? 'vMix disconnected' : 'Loading vMix state…'}</strong><span>Resource controls stay disabled until a valid live state is known.</span></div>` : `<section class="resource-grid">${visible.map((r) => card(r, vmix, onAir, state, titleResolution, titleSwapContext)).join('')}</section>`}
   </main>
   ${state.ui.toast ? `<div class="toast ${e(state.ui.toast.kind || '')}">${e(state.ui.toast.message)}</div>` : ''}`
   applyView(root)
-  applyChrome(root)
+  applyPanelVisibility(root)
   bind(root, ctx)
 }
 
@@ -231,11 +233,12 @@ function bind(root, ctx) {
     saveViewPreferences()
     applyView(root)
   }))
-  root.querySelector('[data-action="toggle-chrome"]')?.addEventListener('click', () => {
-    viewPreferences.chrome = viewPreferences.chrome === 'collapsed' ? 'expanded' : 'collapsed'
+  root.querySelectorAll('[data-panel-toggle]').forEach((button) => button.addEventListener('click', () => {
+    const key = button.dataset.panelToggle
+    viewPreferences.panels[key] = !viewPreferences.panels[key]
     saveViewPreferences()
-    applyChrome(root)
-  })
+    applyPanelVisibility(root)
+  }))
   root.querySelector('[data-action="configure"]')?.addEventListener('click', ctx.actions.toConfigure)
   root.querySelector('#control-search')?.addEventListener('input', (ev) => ctx.actions.setQuery(ev.target.value))
   root.querySelectorAll('[data-filter]').forEach((x) => x.addEventListener('click', () => ctx.actions.setFilter(x.dataset.filter)))
